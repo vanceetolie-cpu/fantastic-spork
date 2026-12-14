@@ -23,3 +23,4 @@ dialog{width:min(780px,calc(100vw - 24px));max-height:calc(100vh - 30px);padding
 .personal-list{min-width:0}.personal-list th:first-child{width:74px}.personal-list .part,.detail .part-id{overflow-wrap:anywhere}
 #language{min-height:44px;max-width:48%;padding:7px 10px;border:1px solid #7291a8;border-radius:7px;background:#1d3c55;color:#fff;font-size:14px}
 @media(max-width:670px){.metrics div{min-width:0}}
+.detail .bom-doc{align-content:center;gap:9px;text-align:center;padding:8px}.detail .bom-doc img{width:68px;height:68px}.tn.bom-doc img{width:27px;height:27px}

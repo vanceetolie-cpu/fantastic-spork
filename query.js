@@ -240,6 +240,24 @@ async function refresh(){
   })));
   drawCatalog();
 }
+const bomIconLabels = {
+  "020": ["电路原理图图纸","Circuit schematic drawing","Bản vẽ sơ đồ nguyên lý"],
+  "021": ["PCBA 装配资料包","PCBA assembly files","Bộ tài liệu lắp ráp PCBA"],
+  "025": ["原理图设计源档","Schematic design source","Tệp nguồn thiết kế sơ đồ nguyên lý"],
+  "080": ["安规认证资料","Safety and compliance documents","Tài liệu chứng nhận an toàn và tuân thủ"],
+  "700": ["说明书与快速入门指南","Manual and quick start guide","Sách hướng dẫn và hướng dẫn nhanh"]
+};
+
+function bomIcon(row, detail=false) {
+  const prefix = /^\d{3}(?=-)/.exec(row.kind==="personal"?"":row.part)?.[0];
+  const labels = bomIconLabels[prefix];
+  if (!labels) return "";
+  const label = html(labels[locales.indexOf(language)]);
+  const image = '<img src="./bom-icons/'+prefix+'.png" alt="'+(detail?"":label)+'">';
+  return detail?'<div class="photo bom-doc">'+image+'<span>'+label+'</span></div>':
+    '<span class="tn bom-doc">'+image+'</span>';
+}
+
 function drawRows(){
   const terms=el("search").value.normalize("NFKC").trim().split(/\s+/)
     .map(raw=>[normalize(raw),numeric.test(raw)]).filter(([term])=>term);
@@ -258,7 +276,7 @@ function drawRows(){
   const offset=page*pageSize;
   const visible=filtered.slice(offset,offset+pageSize);
   el("rows").innerHTML=visible.map(row=>'<tr data-row="'+html(row.uid)+'"><td>'+
-    (row.photo?'<button type="button" class="tn" data-zoom aria-label="'+html(t("zoom")+' · '+row.part)+'"><img src="'+html(row.photo.url)+'" alt=""></button>':'<span class="none">—</span>')+
+    (row.photo?'<button type="button" class="tn" data-zoom aria-label="'+html(t("zoom")+' · '+row.part)+'"><img src="'+html(row.photo.url)+'" alt=""></button>':bomIcon(row)||'<span class="none">—</span>')+
     '</td><td'+(row.kind==="personal"&&!personalColumns?' colspan="4"':"")+'><button class="part" type="button">'+html(row.part)+'</button>'+
     (row.kind==="personal"?(row.label?'<span class="describe">'+html(displayRemark(row.label))+'</span>':"")+'</td>':
     (row.label?' <span class="row-label">'+html(displayRemark(row.label))+'</span>':"")+'<span class="describe">'+html(row.desc)+'</span></td>'+
@@ -278,7 +296,7 @@ function showDetail(row,scroll=false){
   const heading='<h2>'+html(t("detail"))+'</h2>';
   if(!row){el("detail").innerHTML=heading+'<p class="muted">'+html(t("select"))+'</p>';return;}
   const photoButton=row.photo?'<button type="button" class="photo" id="enlarge" aria-label="'+html(t("zoom"))+
-    '"><img src="'+html(row.photo.url)+'" alt=""></button>':'<div class="photo">'+html(t("noPhoto"))+'</div>';
+    '"><img src="'+html(row.photo.url)+'" alt=""></button>':bomIcon(row,true)||'<div class="photo">'+html(t("noPhoto"))+'</div>';
   const name='<p class="mono part-id">'+html(row.part)+'</p>'+(row.label?'<h3>'+html(displayRemark(row.label))+'</h3>':"");
   if(row.kind==="personal"){
     el("detail").innerHTML=heading+photoButton+name;
