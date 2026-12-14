@@ -6,6 +6,22 @@ const numeric=/^\d+(?:[-‐‑‒–—−]\d*)*$/;
 const pageSize=14;
 const locales=["zh-CN","en","vi"];
 const text={
+  catalogPhoto:["供应商参考图","Supplier reference image","Ảnh tham khảo từ nhà cung cấp"],
+  addPhoto:["补拍实物照片","Add material photo","Bổ sung ảnh thực tế"],
+  makerChoice:["厂家料号","Manufacturer part number","Mã linh kiện của nhà sản xuất"],
+  takePhoto:["拍照","Take photo","Chụp ảnh"],
+  choosePhoto:["从相册选择","Choose from gallery","Chọn từ thư viện ảnh"],
+  photoPreview:["照片预览","Photo preview","Xem trước ảnh"],
+  savePhoto:["保存照片","Save photo","Lưu ảnh"],
+  preparingPhoto:["正在处理照片…","Preparing photo…","Đang xử lý ảnh…"],
+  savingPhoto:["正在保存…","Saving…","Đang lưu…"],
+  photoSaved:["已保存到电脑：{file}","Saved to the computer: {file}","Đã lưu vào máy tính: {file}"],
+  photo_exists:["已有同事补图，请刷新查看。","A photo has already been added. Refresh to see it.","Ảnh đã được bổ sung. Hãy tải lại trang để xem."],
+  photo_size:["照片需小于 1.5 MB。","The photo must be under 1.5 MB.","Ảnh phải nhỏ hơn 1,5 MB."],
+  photo_part:["物料规格已变更，请刷新后重试。","The material specification changed. Refresh and try again.","Quy cách vật liệu đã thay đổi. Hãy tải lại và thử lại."],
+  photo_format:["无法读取这张照片，请重拍或从相册选择另一张。","Could not read this photo. Retake it or choose another image.","Không đọc được ảnh. Hãy chụp lại hoặc chọn ảnh khác."],
+  photo_maker:["请检查厂家料号。","Check the manufacturer part number.","Hãy kiểm tra mã linh kiện của nhà sản xuất."],
+  photo_failed:["保存失败，请检查电脑连接后重试。","Could not save. Check the connection to the computer and try again.","Không lưu được. Hãy kiểm tra kết nối với máy tính và thử lại."],
   brand:["桦力科技","Huali Technology","Công nghệ Huali"],
   title:["桦力 BOM","Huali BOM","BOM Huali"],
   language:["语言","Language","Ngôn ngữ"],
@@ -166,6 +182,9 @@ function drawLanguage(){
   document.documentElement.lang=language;
   document.title=t("title");
   el("language").value=language;
+  for(const button of el("mobile-languages").children){
+    button.setAttribute("aria-pressed",String(button.lang===language));
+  }
   for(const node of document.querySelectorAll("[data-text]"))node.textContent=t(node.dataset.text);
   for(const node of document.querySelectorAll("[data-label]"))node.setAttribute("aria-label",t(node.dataset.label));
   for(const node of document.querySelectorAll("[data-alt]"))node.alt=t(node.dataset.alt);
@@ -227,6 +246,7 @@ function drawCatalog(){
 async function refresh(){
   const response=await fetch("./materials.json",{cache:"no-cache"});
   if(!response.ok)throw new Error(t("loadError"));
+  uploadsAvailable=response.headers.get("X-BOM-Photo-Upload")==="1";
   state=await response.json();
   rows=state.books.flatMap(book=>book.groups.flatMap(group=>group.rows.map(row=>({
     ...row,uid:book.model+"|"+group.id+"|"+row.key, model:book.model, modelTitle:book.title,
@@ -276,7 +296,7 @@ function drawRows(){
   const offset=page*pageSize;
   const visible=filtered.slice(offset,offset+pageSize);
   el("rows").innerHTML=visible.map(row=>'<tr data-row="'+html(row.uid)+'"><td>'+
-    (row.photo?'<button type="button" class="tn" data-zoom aria-label="'+html(t("zoom")+' · '+row.part)+'"><img src="'+html(row.photo.url)+'" alt=""></button>':bomIcon(row)||'<span class="none">—</span>')+
+    ((row.photo||row.catalogPhoto)?'<button type="button" class="tn" data-zoom aria-label="'+html(t(row.photo?"zoom":"catalogPhoto")+' · '+row.part)+'"><img src="'+html((row.photo??row.catalogPhoto).url)+'" alt=""></button>':bomIcon(row)||'<span class="none">—</span>')+
     '</td><td'+(row.kind==="personal"&&!personalColumns?' colspan="4"':"")+'><button class="part" type="button">'+html(row.part)+'</button>'+
     (row.kind==="personal"?(row.label?'<span class="describe">'+html(displayRemark(row.label))+'</span>':"")+'</td>':
     (row.label?' <span class="row-label">'+html(displayRemark(row.label))+'</span>':"")+'<span class="describe">'+html(row.desc)+'</span></td>'+
@@ -295,8 +315,9 @@ function showDetail(row,scroll=false){
   for(const element of el("rows").querySelectorAll("[data-row]"))element.classList.toggle("selected",element.dataset.row===selectedPart);
   const heading='<h2>'+html(t("detail"))+'</h2>';
   if(!row){el("detail").innerHTML=heading+'<p class="muted">'+html(t("select"))+'</p>';return;}
-  const photoButton=row.photo?'<button type="button" class="photo" id="enlarge" aria-label="'+html(t("zoom"))+
-    '"><img src="'+html(row.photo.url)+'" alt=""></button>':bomIcon(row,true)||'<div class="photo">'+html(t("noPhoto"))+'</div>';
+  const photo=row.photo??row.catalogPhoto;
+  const photoButton=photo?'<button type="button" class="photo" id="enlarge" aria-label="'+html(t(row.photo?"zoom":"catalogPhoto"))+
+    '"><img src="'+html(photo.url)+'" alt=""></button>':bomIcon(row,true)||'<div class="photo">'+html(t("noPhoto"))+'</div>';
   const name='<p class="mono part-id">'+html(row.part)+'</p>'+(row.label?'<h3>'+html(displayRemark(row.label))+'</h3>':"");
   if(row.kind==="personal"){
     el("detail").innerHTML=heading+photoButton+name;
@@ -307,14 +328,19 @@ function showDetail(row,scroll=false){
   const fields=[["quantity",row.qty],["requested",row.request_qty],["actual",row.actual_qty],["modelNumber",row.issue_model],
     ["rev",row.rev],["level",row.level],["parent",row.parent],["reference",row.ref],["note",displayRemark(row.note)]];
   el("detail").innerHTML=heading+photoButton+
+    (!row.photo&&row.catalogPhoto?'<p class="caption">'+html(t("catalogPhoto"))+' · <a target="_blank" rel="noopener noreferrer" href="'+
+      html(photo.product_url)+'">'+html(photo.source)+'</a> · '+html(photo.mpn)+'</p>':"")+
     (row.photo?.mpn?'<p class="caption">'+html(row.photo.mpn)+'</p>':"")+
     name+'<p class="describe">'+html(row.desc)+'</p>'+
     '<dl class="kv">'+fields.filter(([,v])=>v!==""&&v!=null).map(([k,v])=>"<dt>"+html(t(k))+"</dt><dd>"+html(v)+"</dd>").join("")+"</dl>"+
     (row.mfr.length?'<h3>'+html(t("manufacturers"))+'</h3><ul>'+row.mfr.map(([maker,mpn,status,,ref,note])=>
       "<li>"+[maker,mpn,status,ref,displayRemark(note)].filter(Boolean).map(html).join(" · ")+"</li>").join("")+"</ul>":"")+
     '<div class="actions">'+
+    (uploadsAvailable&&!row.photo&&/^\d{3}-\d{4}-\d{3}$/.test(row.part)?
+      '<button type="button" id="add-mobile-photo" class="primary">'+html(t("addPhoto"))+'</button>':"")+
     (numeric.test(row.part)?'<button type="button" id="find-part">'+html(t("whereUsed"))+'</button>':"")+'</div>';
   el("enlarge")?.addEventListener("click",()=>zoom(row));
+  el("add-mobile-photo")?.addEventListener("click",()=>openMobilePhoto(row));
   el("find-part")?.addEventListener("click",()=>{
     scope("all");
     el("search").value=row.part;
@@ -324,10 +350,148 @@ function showDetail(row,scroll=false){
 }
 
 function zoom(row){
-  el("image-title").textContent=row.part+" · "+t("realPhoto");
-  el("large-image").src=row.photo.url;
+  el("image-title").textContent=row.part+" · "+t(row.photo?"realPhoto":"catalogPhoto");
+  el("large-image").src=(row.photo??row.catalogPhoto).url;
   el("image-dialog").showModal();
 }
+
+let uploadsAvailable=false;
+let uploadRow;
+let uploadMakers=[];
+let previewUrl;
+let previewBlob;
+let photoBusy=false;
+let photoSaved=false;
+
+function photoStatus(key, filename=""){
+  const status=el("mobile-photo-status");
+  status.hidden=!key;
+  status.textContent=key?t(key).replace("{file}",()=>filename):"";
+}
+
+function clearPreview(){
+  if(previewUrl)URL.revokeObjectURL(previewUrl);
+  previewUrl=undefined;
+  previewBlob=undefined;
+  el("mobile-preview").removeAttribute("src");
+  el("mobile-preview").hidden=true;
+}
+
+function photoControls(){
+  el("mobile-photo-submit").disabled=photoBusy||photoSaved||!previewUrl;
+  el("mobile-camera-button").disabled=photoBusy||photoSaved;
+  el("mobile-gallery-button").disabled=photoBusy||photoSaved;
+  el("mobile-maker").disabled=photoBusy||photoSaved;
+  el("mobile-photo-dialog").querySelector(".close").disabled=photoBusy;
+}
+
+function openMobilePhoto(row){
+  uploadRow=row;
+  photoSaved=false;
+  const specification=value=>value.toUpperCase().trim().replace(/\s+/g," ");
+  uploadMakers=[...new Map(rows.filter(item=>item.part===row.part&&item.rev===row.rev&&
+    specification(item.desc??"")===specification(row.desc))
+    .flatMap(item=>item.mfr??[]).filter(([brand,mpn,status])=>brand&&mpn&&
+      !["eol","do not use"].includes(status.toLowerCase()))
+    .map(([brand,mpn])=>[JSON.stringify([brand,mpn]),[brand,mpn]])).values()];
+  el("mobile-photo-title").textContent=t("addPhoto")+" · "+row.part;
+  el("mobile-maker-field").hidden=uploadMakers.length<2;
+  el("mobile-maker").replaceChildren(...uploadMakers.map(([brand,mpn],index)=>new Option(brand+" · "+mpn,index)));
+  clearPreview();
+  photoStatus();
+  photoControls();
+  el("mobile-photo-dialog").showModal();
+}
+
+async function compressPhoto(file){
+  const source=URL.createObjectURL(file);
+  try{
+    const image=new Image();
+    image.src=source;
+    await image.decode();
+    const canvas=document.createElement("canvas");
+    const context=canvas.getContext("2d",{alpha:false});
+    let edge=Math.min(1800,Math.max(image.naturalWidth,image.naturalHeight));
+    for(let attempt=0;attempt<8;attempt++){
+      const scale=edge/Math.max(image.naturalWidth,image.naturalHeight);
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      context.fillStyle="#ffffff";
+      context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(image,0,0,canvas.width,canvas.height);
+      const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.85));
+      if(jpeg?.size>0&&jpeg.size<1_500_000)return jpeg;
+      edge*=0.8;
+    }
+    throw new Error("photo_size");
+  }finally{
+    URL.revokeObjectURL(source);
+  }
+}
+
+for(const type of ["camera","gallery"]){
+  const input=el("mobile-"+type);
+  el("mobile-"+type+"-button").addEventListener("click",()=>input.click());
+  input.addEventListener("change",async ()=>{
+    const file=input.files[0];
+    input.value="";
+    if(!file||photoBusy)return;
+    photoBusy=true;
+    clearPreview();
+    photoStatus("preparingPhoto");
+    photoControls();
+    try{
+      previewBlob=await compressPhoto(file);
+      previewUrl=URL.createObjectURL(previewBlob);
+      el("mobile-preview").src=previewUrl;
+      el("mobile-preview").hidden=false;
+      photoStatus();
+    }catch(error){
+      photoStatus(error.message==="photo_size"?"photo_size":"photo_format");
+    }finally{
+      photoBusy=false;
+      photoControls();
+    }
+  });
+}
+
+function encodedPreview(){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(reader.error);
+    reader.onload=()=>resolve(reader.result.split(",")[1]);
+    reader.readAsDataURL(previewBlob);
+  });
+}
+
+el("mobile-photo-submit").addEventListener("click",async ()=>{
+  if(photoBusy||photoSaved||!previewUrl)return;
+  photoBusy=true;
+  photoControls();
+  photoStatus("savingPhoto");
+  try{
+    const {part,rev,desc}=uploadRow;
+    const [brand,mpn]=uploadMakers[Number(el("mobile-maker").value)]??["",""];
+    const image=await encodedPreview();
+    const response=await fetch("/api/mobile-photo",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({part,rev,desc,brand,mpn,image})});
+    const result=await response.json();
+    if(!response.ok){
+      photoStatus(Object.hasOwn(text,result.error)?result.error:"photo_failed");
+      return;
+    }
+    photoSaved=true;
+    photoStatus("photoSaved",result.filename);
+    await refresh().catch(()=>{});
+  }catch{
+    photoStatus("photo_failed");
+  }finally{
+    photoBusy=false;
+    photoControls();
+  }
+});
+el("mobile-photo-dialog").addEventListener("close",clearPreview);
+el("mobile-photo-dialog").addEventListener("cancel",event=>{if(photoBusy)event.preventDefault();});
 el("models").addEventListener("click",event=>{
   const button=event.target.closest("[data-model]");
   if(button)scope(button.dataset.model);
@@ -336,16 +500,29 @@ el("sections").addEventListener("change",()=>{selectedSection=el("sections").val
 el("search").addEventListener("input",()=>{page=0;drawRows();});
 el("previous").addEventListener("click",()=>{page--;drawRows();});
 el("next").addEventListener("click",()=>{page++;drawRows();});
+let lastRowClick=null;
 el("rows").addEventListener("click",event=>{
   const tr=event.target.closest("[data-row]");
   if(!tr)return;
   const row=rows.find(item=>item.uid===tr.dataset.row);
-  if(event.target.closest("[data-zoom]"))zoom(row);
-  else showDetail(row,true);
+  if(event.target.closest("[data-zoom]")){
+    lastRowClick=null;
+    zoom(row);
+    return;
+  }
+  const doubleTap=lastRowClick?.element===tr && event.timeStamp-lastRowClick.time<400;
+  lastRowClick=doubleTap?null:{element:tr,time:event.timeStamp};
+  showDetail(row,doubleTap);
 });
 for(const button of document.querySelectorAll("dialog .close")){
   button.addEventListener("click",()=>button.closest("dialog").close());
 }
+el("mobile-languages").addEventListener("click",event=>{
+  const button=event.target.closest("button");
+  if(!button||button.lang===language)return;
+  el("language").value=button.lang;
+  el("language").dispatchEvent(new Event("change"));
+});
 el("language").addEventListener("change",event=>{
   if(!locales.includes(event.target.value))return;
   language=event.target.value;

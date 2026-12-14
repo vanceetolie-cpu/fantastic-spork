@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>桦力 BOM</title>
-  <link rel="stylesheet" href="./query.css?v=e4c95f3a160a">
-  <script defer src="./query.js?v=181cb1e363af"></script>
+  <link rel="stylesheet" href="./query.css?v=8f6549364182">
+  <script defer src="./query.js?v=8acbb4b9ba53"></script>
 </head>
 <body>
 <header class="mast">
@@ -16,6 +16,11 @@
       <option value="en" lang="en">English</option>
       <option value="vi" lang="vi">Tiếng Việt</option>
     </select>
+    <div id="mobile-languages" role="group" data-label="language" aria-label="语言">
+      <button type="button" lang="zh-CN">中文</button>
+      <button type="button" lang="vi">Tiếng Việt</button>
+      <button type="button" lang="en" aria-label="English">EN</button>
+    </div>
   </div>
   <div class="shell hero">
     <div><h1 data-text="title">桦力 BOM</h1></div>
@@ -51,6 +56,26 @@
 <dialog id="image-dialog">
   <div class="dialog-head"><h2 id="image-title" data-text="realPhoto">实物照片</h2><button class="close" type="button" data-text="close">关闭</button></div>
   <div class="dialog-body"><img id="large-image" alt="物料照片" data-alt="realPhoto"></div>
+</dialog>
+<dialog id="mobile-photo-dialog">
+  <div class="dialog-head">
+    <h2 id="mobile-photo-title"></h2>
+    <button class="close" type="button" data-text="close">关闭</button>
+  </div>
+  <div class="dialog-body form-fields">
+    <label id="mobile-maker-field" hidden><span data-text="makerChoice">厂家料号</span><select id="mobile-maker"></select></label>
+    <div class="actions">
+      <button id="mobile-camera-button" type="button" data-text="takePhoto">拍照</button>
+      <button id="mobile-gallery-button" type="button" data-text="choosePhoto">从相册选择</button>
+    </div>
+    <input id="mobile-camera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="mobile-gallery" type="file" accept="image/*" hidden>
+    <img id="mobile-preview" alt="照片预览" data-alt="photoPreview" hidden>
+    <p id="mobile-photo-status" role="status" hidden></p>
+  </div>
+  <div class="dialog-foot">
+    <button id="mobile-photo-submit" type="button" class="primary" data-text="savePhoto" disabled>保存照片</button>
+  </div>
 </dialog>
 </body>
 </html>

@@ -24,3 +24,35 @@ dialog{width:min(780px,calc(100vw - 24px));max-height:calc(100vh - 30px);padding
 #language{min-height:44px;max-width:48%;padding:7px 10px;border:1px solid #7291a8;border-radius:7px;background:#1d3c55;color:#fff;font-size:14px}
 @media(max-width:670px){.metrics div{min-width:0}}
 .detail .bom-doc{align-content:center;gap:9px;text-align:center;padding:8px}.detail .bom-doc img{width:68px;height:68px}.tn.bom-doc img{width:27px;height:27px}
+
+@media (max-width:670px) {
+  .layout > .list { order:0; }
+  .layout > .detail { order:1; }
+  .layout > .navigation { order:2; }
+  .list-head { display:grid; gap:8px; padding:12px; }
+  .list-head .filters { display:contents; }
+  .list-head #search { order:-1; width:100%; min-height:44px; }
+  .list-head h2 { margin:0; }
+  .list-head #sections { min-height:40px; }
+  .list .scroll { max-height:min(42vh, 330px); overflow:auto; }
+  .list table { min-width:0; }
+  .list th:nth-child(n+3), .list td:nth-child(n+3) { display:none; }
+  .list th:first-child { width:58px; }
+  .list thead { position:sticky; top:0; z-index:1; }
+  .list .part { min-height:32px; }
+  .list .pager button, .navigation button, .detail .actions button { min-height:44px; }
+  .detail { scroll-margin-top:10px; }
+}
+#mobile-preview{display:block;width:100%;max-height:42vh;object-fit:contain;border-radius:8px}#mobile-photo-status{margin:0;overflow-wrap:anywhere}
+
+#rows, #rows button { touch-action:manipulation; }
+
+#mobile-languages { display:none; }
+@media (max-width:670px) {
+  #language { display:none; }
+  .mastinner { flex-wrap:wrap; padding-block:8px; gap:6px; }
+  .mastinner .brand { font-size:14px; gap:7px; }
+  #mobile-languages { display:flex; margin-left:auto; padding:2px; border-radius:10px; background:#23445d; }
+  #mobile-languages button { background:transparent; color:#fff; border:0; min-height:40px; padding:6px 10px; }
+  #mobile-languages [aria-pressed=true] { background:#a4e5d4; color:#103c31; font-weight:650; }
+}
