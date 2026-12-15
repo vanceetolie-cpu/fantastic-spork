@@ -9,6 +9,10 @@ const text={
   catalogPhoto:["供应商参考图","Supplier reference image","Ảnh tham khảo từ nhà cung cấp"],
   addPhoto:["补拍实物照片","Add material photo","Bổ sung ảnh thực tế"],
   replacePhoto:["更换照片","Replace photo","Thay ảnh"],
+  appendPhoto:["添加照片","Add another photo","Thêm ảnh"],
+  prevPhoto:["上一张","Previous photo","Ảnh trước"],
+  nextPhoto:["下一张","Next photo","Ảnh sau"],
+  photoCount:["共 {n} 张照片","{n} photos","{n} ảnh"],
   photo_changed:["照片已更新，请刷新后再更换。","The photo has changed. Refresh before replacing it.","Ảnh đã thay đổi. Hãy tải lại trang trước khi thay ảnh."],
   makerChoice:["厂家料号","Manufacturer part number","Mã linh kiện của nhà sản xuất"],
   takePhoto:["拍照","Take photo","Chụp ảnh"],
@@ -330,6 +334,7 @@ function showDetail(row,scroll=false){
   const fields=[["quantity",row.qty],["requested",row.request_qty],["actual",row.actual_qty],["modelNumber",row.issue_model],
     ["rev",row.rev],["level",row.level],["parent",row.parent],["reference",row.ref],["note",displayRemark(row.note)]];
   el("detail").innerHTML=heading+photoButton+
+    (row.photo?.gallery?.length?'<p class="caption">'+html(t("photoCount").replace("{n}",row.photo.gallery.length+1))+'</p>':"")+
     (!row.photo&&row.catalogPhoto?'<p class="caption">'+html(t("catalogPhoto"))+' · <a target="_blank" rel="noopener noreferrer" href="'+
       html(photo.product_url)+'">'+html(photo.source)+'</a> · '+html(photo.mpn)+'</p>':"")+
     (row.photo?.mpn?'<p class="caption">'+html(row.photo.mpn)+'</p>':"")+
@@ -340,9 +345,12 @@ function showDetail(row,scroll=false){
     '<div class="actions">'+
     (uploadsAvailable&&(row.kind==="bom"||!row.photo)&&/^\d{3}-\d{4}-\d{3}$/.test(row.part)?
       '<button type="button" id="add-mobile-photo" class="primary">'+html(t(row.photo?"replacePhoto":"addPhoto"))+'</button>':"")+
+    (uploadsAvailable&&row.kind==="bom"&&row.photo&&/^\d{3}-\d{4}-\d{3}$/.test(row.part)?
+      '<button type="button" id="append-mobile-photo">'+html(t("appendPhoto"))+'</button>':"")+
     (numeric.test(row.part)?'<button type="button" id="find-part">'+html(t("whereUsed"))+'</button>':"")+'</div>';
   el("enlarge")?.addEventListener("click",()=>zoom(row));
   el("add-mobile-photo")?.addEventListener("click",()=>openMobilePhoto(row));
+  el("append-mobile-photo")?.addEventListener("click",()=>openMobilePhoto(row,true));
   el("find-part")?.addEventListener("click",()=>{
     scope("all");
     el("search").value=row.part;
@@ -351,9 +359,22 @@ function showDetail(row,scroll=false){
   if(scroll&&matchMedia("(max-width:1120px)").matches)el("detail").scrollIntoView({block:"start"});
 }
 
+let galleryUrls=[],galleryIndex=0;
+function displayGallery(){
+  el("large-image").src=galleryUrls[galleryIndex];
+  el("gallery-controls").hidden=galleryUrls.length<2;
+  el("gallery-position").textContent=(galleryIndex+1)+" / "+galleryUrls.length;
+  el("gallery-prev").disabled=galleryIndex===0;
+  el("gallery-next").disabled=galleryIndex===galleryUrls.length-1;
+}
+el("gallery-prev").addEventListener("click",()=>{if(galleryIndex>0){galleryIndex--;displayGallery();}});
+el("gallery-next").addEventListener("click",()=>{if(galleryIndex+1<galleryUrls.length){galleryIndex++;displayGallery();}});
 function zoom(row){
   el("image-title").textContent=row.part+" · "+t(row.photo?"realPhoto":"catalogPhoto");
-  el("large-image").src=(row.photo??row.catalogPhoto).url;
+  const photo=row.photo??row.catalogPhoto;
+  galleryUrls=[photo.url,...(photo.gallery??[])];
+  galleryIndex=0;
+  displayGallery();
   el("image-dialog").showModal();
 }
 
@@ -387,8 +408,10 @@ function photoControls(){
   el("mobile-photo-dialog").querySelector(".close").disabled=photoBusy;
 }
 
-function openMobilePhoto(row){
+let appendingPhoto=false;
+function openMobilePhoto(row, append=false){
   uploadRow=row;
+  appendingPhoto=append;
   photoSaved=false;
   const specification=value=>value.toUpperCase().trim().replace(/\s+/g," ");
   uploadMakers=[...new Map(rows.filter(item=>item.part===row.part&&item.rev===row.rev&&
@@ -396,8 +419,8 @@ function openMobilePhoto(row){
     .flatMap(item=>item.mfr??[]).filter(([brand,mpn,status])=>brand&&mpn&&
       !["eol","do not use"].includes(status.toLowerCase()))
     .map(([brand,mpn])=>[JSON.stringify([brand,mpn]),[brand,mpn]])).values()];
-  el("mobile-photo-title").textContent=t(row.photo?"replacePhoto":"addPhoto")+" · "+row.part;
-  el("mobile-maker-field").hidden=uploadMakers.length<2;
+  el("mobile-photo-title").textContent=t(append?"appendPhoto":row.photo?"replacePhoto":"addPhoto")+" · "+row.part;
+  el("mobile-maker-field").hidden=append||uploadMakers.length<2;
   el("mobile-maker").replaceChildren(...uploadMakers.map(([brand,mpn],index)=>new Option(brand+" · "+mpn,index)));
   const currentMaker=uploadMakers.findIndex(([,mpn])=>mpn===row.photo?.mpn);
   if(currentMaker>=0)el("mobile-maker").value=String(currentMaker);
@@ -478,7 +501,7 @@ el("mobile-photo-submit").addEventListener("click",async ()=>{
     const [brand,mpn]=uploadMakers[Number(el("mobile-maker").value)]??["",""];
     const image=await encodedPreview();
     const response=await fetch("/api/mobile-photo",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({part,rev,desc,brand,mpn,image,replace_photo_url:uploadRow.photo?.url})});
+      body:JSON.stringify({part,rev,desc,brand,mpn,image,replace_photo_url:uploadRow.photo?.url,append_photo:appendingPhoto})});
     const result=await response.json();
     if(!response.ok){
       photoStatus(Object.hasOwn(text,result.error)?result.error:"photo_failed");

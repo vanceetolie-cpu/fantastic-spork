@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>桦力 BOM</title>
   <link rel="stylesheet" href="./query.css?v=8f6549364182">
-  <script defer src="./query.js?v=c375e650ff8a"></script>
+  <script defer src="./query.js?v=dc7e59ee2eea"></script>
 </head>
 <body>
 <header class="mast">
@@ -56,6 +56,11 @@
 <dialog id="image-dialog">
   <div class="dialog-head"><h2 id="image-title" data-text="realPhoto">实物照片</h2><button class="close" type="button" data-text="close">关闭</button></div>
   <div class="dialog-body"><img id="large-image" alt="物料照片" data-alt="realPhoto"></div>
+  <div id="gallery-controls" class="dialog-foot" hidden>
+    <button id="gallery-prev" type="button" data-text="prevPhoto">上一张</button>
+    <span id="gallery-position" aria-live="polite"></span>
+    <button id="gallery-next" type="button" data-text="nextPhoto">下一张</button>
+  </div>
 </dialog>
 <dialog id="mobile-photo-dialog">
   <div class="dialog-head">
