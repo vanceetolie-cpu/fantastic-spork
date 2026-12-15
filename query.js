@@ -8,6 +8,8 @@ const locales=["zh-CN","en","vi"];
 const text={
   catalogPhoto:["供应商参考图","Supplier reference image","Ảnh tham khảo từ nhà cung cấp"],
   addPhoto:["补拍实物照片","Add material photo","Bổ sung ảnh thực tế"],
+  replacePhoto:["更换照片","Replace photo","Thay ảnh"],
+  photo_changed:["照片已更新，请刷新后再更换。","The photo has changed. Refresh before replacing it.","Ảnh đã thay đổi. Hãy tải lại trang trước khi thay ảnh."],
   makerChoice:["厂家料号","Manufacturer part number","Mã linh kiện của nhà sản xuất"],
   takePhoto:["拍照","Take photo","Chụp ảnh"],
   choosePhoto:["从相册选择","Choose from gallery","Chọn từ thư viện ảnh"],
@@ -336,8 +338,8 @@ function showDetail(row,scroll=false){
     (row.mfr.length?'<h3>'+html(t("manufacturers"))+'</h3><ul>'+row.mfr.map(([maker,mpn,status,,ref,note])=>
       "<li>"+[maker,mpn,status,ref,displayRemark(note)].filter(Boolean).map(html).join(" · ")+"</li>").join("")+"</ul>":"")+
     '<div class="actions">'+
-    (uploadsAvailable&&!row.photo&&/^\d{3}-\d{4}-\d{3}$/.test(row.part)?
-      '<button type="button" id="add-mobile-photo" class="primary">'+html(t("addPhoto"))+'</button>':"")+
+    (uploadsAvailable&&(row.kind==="bom"||!row.photo)&&/^\d{3}-\d{4}-\d{3}$/.test(row.part)?
+      '<button type="button" id="add-mobile-photo" class="primary">'+html(t(row.photo?"replacePhoto":"addPhoto"))+'</button>':"")+
     (numeric.test(row.part)?'<button type="button" id="find-part">'+html(t("whereUsed"))+'</button>':"")+'</div>';
   el("enlarge")?.addEventListener("click",()=>zoom(row));
   el("add-mobile-photo")?.addEventListener("click",()=>openMobilePhoto(row));
@@ -394,9 +396,11 @@ function openMobilePhoto(row){
     .flatMap(item=>item.mfr??[]).filter(([brand,mpn,status])=>brand&&mpn&&
       !["eol","do not use"].includes(status.toLowerCase()))
     .map(([brand,mpn])=>[JSON.stringify([brand,mpn]),[brand,mpn]])).values()];
-  el("mobile-photo-title").textContent=t("addPhoto")+" · "+row.part;
+  el("mobile-photo-title").textContent=t(row.photo?"replacePhoto":"addPhoto")+" · "+row.part;
   el("mobile-maker-field").hidden=uploadMakers.length<2;
   el("mobile-maker").replaceChildren(...uploadMakers.map(([brand,mpn],index)=>new Option(brand+" · "+mpn,index)));
+  const currentMaker=uploadMakers.findIndex(([,mpn])=>mpn===row.photo?.mpn);
+  if(currentMaker>=0)el("mobile-maker").value=String(currentMaker);
   clearPreview();
   photoStatus();
   photoControls();
@@ -474,7 +478,7 @@ el("mobile-photo-submit").addEventListener("click",async ()=>{
     const [brand,mpn]=uploadMakers[Number(el("mobile-maker").value)]??["",""];
     const image=await encodedPreview();
     const response=await fetch("/api/mobile-photo",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({part,rev,desc,brand,mpn,image})});
+      body:JSON.stringify({part,rev,desc,brand,mpn,image,replace_photo_url:uploadRow.photo?.url})});
     const result=await response.json();
     if(!response.ok){
       photoStatus(Object.hasOwn(text,result.error)?result.error:"photo_failed");
