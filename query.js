@@ -2,6 +2,19 @@
 const el=(id)=>document.getElementById(id);
 const html=(value)=>String(value??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const normalize=(value)=>String(value??"").normalize("NFKC").toLowerCase().replace(/[\s‐‑‒–—−-]/g,"");
+const normalizeSearch=value=>normalize(String(value??"").normalize("NFKC").toLowerCase().replace(/[µμ]/g,"u").replace(/[×*]/g,"x").replace(/ω/g,"ohm").normalize("NFD").replace(/\p{M}/gu,"").replace(/[đ]/g,"d").replace(/[,，;；]/g,""));
+function matchesSearch(row,terms,mode){
+  return terms.every(raw=>{
+    const term=normalizeSearch(raw);
+    const code=normalize(raw);
+    const partMatch=row.kind!=="personal"&&/^\d{10}$/.test(code)?row.partKey===code:row.partKey.startsWith(code);
+    if(mode==="part")return partMatch;
+    if(mode==="spec")return row.specSearch.includes(term);
+    if(mode==="maker")return row.makerSearch.includes(term);
+    if(numeric.test(raw)&&code.length===10)return partMatch||row.makerSearch.includes(term);
+    return partMatch||row.search.includes(term)||row.specSearch.includes(term)||row.makerSearch.includes(term);
+  });
+}
 const numeric=/^\d+(?:[-‐‑‒–—−]\d*)*$/;
 const pageSize=14;
 const locales=["zh-CN","en","vi"];
@@ -45,9 +58,14 @@ const text={
   finished:["成品","Finished unit","Thành phẩm"],
   system:["整机","System assembly","Cụm máy hoàn chỉnh"],
   modelNumber:["机种号","Model number","Mã dòng máy"],
+  searchMode:["搜索范围","Search field","Phạm vi tìm kiếm"],
+  searchModeAll:["全部字段","All fields","Tất cả"],
+  searchModePart:["料号","Part number","Mã vật tư"],
+  searchModeSpec:["规格 / 描述","Specification / description","Quy cách / mô tả"],
+  searchModeMaker:["厂家 / 厂家型号","Manufacturer / MPN","Hãng / mã hãng"],
   searchLabel:["搜索物料","Search materials","Tìm vật tư"],
-  search:["搜索料号、名称或厂家料号","Part number, name or manufacturer part no.","Mã vật tư, tên hoặc mã của nhà sản xuất"],
-  searchAll:["搜索料号、名称、厂家料号或文件名","Part number, name, manufacturer part no. or filename","Mã vật tư, tên, mã nhà sản xuất hoặc tên tệp"],
+  search:["搜索料号、规格、厂家或厂家型号","Part number, specification, manufacturer or MPN","Mã vật tư, quy cách, hãng hoặc mã hãng"],
+  searchAll:["搜索料号、规格、厂家、厂家型号或文件名","Part number, specification, manufacturer, MPN or filename","Mã vật tư, quy cách, hãng, mã hãng hoặc tên tệp"],
   searchPersonal:["搜索文件名或备注","Filename or note","Tên tệp hoặc ghi chú"],
   part:["料号与描述","Part number and description","Mã và mô tả vật tư"],
   file:["文件名与备注","Filename and note","Tên tệp và ghi chú"],
@@ -211,7 +229,7 @@ function componentLabel(group){
 }
 function scope(model,section=""){
   selectedModel=model;selectedSection=section;selectedPart="";page=0;
-  el("search").value="";
+  el("search").value="";el("search-mode").value="all";
   drawModels();drawRows();
 }
 function drawModels(){
@@ -257,12 +275,14 @@ async function refresh(){
   rows=state.books.flatMap(book=>book.groups.flatMap(group=>group.rows.map(row=>({
     ...row,uid:book.model+"|"+group.id+"|"+row.key, model:book.model, modelTitle:book.title,
     section:group.id, partKey:normalize(row.part), kind:group.type,
-    search:normalize([row.part,row.label,vietnameseRemark(row.label),row.note,vietnameseRemark(row.note),row.desc,
+    specSearch:normalizeSearch([row.desc,row.label,row.note].join(" ")),
+    makerSearch:normalizeSearch((row.mfr??[]).flatMap(x=>x.slice(0,2)).join(" ")),
+    search:normalizeSearch([row.part,row.label,vietnameseRemark(row.label),row.note,vietnameseRemark(row.note),row.desc,
       row.ref,row.issue_model,group.id,...row.mfr.flatMap(x=>x.slice(0,3))].join(" ")),
   }))));
   rows.push(...(state.personal??[]).map(item=>({
     uid:"personal|"+item.name,model:"personal",kind:"personal",part:item.name,label:item.label,partKey:normalize(item.name),
-    search:normalize([item.name,item.label,vietnameseRemark(item.label)].join(" ")),photo:{url:item.url}
+    specSearch:normalizeSearch(item.label),makerSearch:"",search:normalizeSearch([item.name,item.label,vietnameseRemark(item.label)].join(" ")),photo:{url:item.url}
   })));
   drawCatalog();
 }
@@ -286,12 +306,13 @@ function bomIcon(row, detail=false) {
 
 function drawRows(){
   const terms=el("search").value.normalize("NFKC").trim().split(/\s+/)
-    .map(raw=>[normalize(raw),numeric.test(raw)]).filter(([term])=>term);
+    .filter(raw=>normalizeSearch(raw));
+  const mode=el("search-mode").value;
   const includePersonal=selectedModel==="all"&&terms.length>0;
   const filtered=rows.filter(row=>(selectedModel==="all"?
     row.kind==="bom"||(includePersonal&&row.kind==="personal"):row.model===selectedModel)&&
     (!selectedSection||row.section===selectedSection)&&
-    terms.every(([term,isCode])=>isCode?(row.kind!=="personal"&&term.length===10?row.partKey===term:row.partKey.startsWith(term)):row.search.includes(term)));
+    matchesSearch(row,terms,mode));
   const personalColumns=selectedModel==="personal"||
     (filtered.length>0&&filtered.every(row=>row.kind==="personal"));
   el("part-heading").textContent=t(personalColumns?"file":"part");
@@ -525,6 +546,7 @@ el("models").addEventListener("click",event=>{
 });
 el("sections").addEventListener("change",()=>{selectedSection=el("sections").value;page=0;drawRows();});
 el("search").addEventListener("input",()=>{page=0;drawRows();});
+el("search-mode").addEventListener("change",()=>{page=0;drawRows();});
 el("previous").addEventListener("click",()=>{page--;drawRows();});
 el("next").addEventListener("click",()=>{page++;drawRows();});
 let lastRowClick=null;
