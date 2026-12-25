@@ -51,6 +51,7 @@ const text={
   partCount:["工程料号","Engineering part numbers","Mã vật tư kỹ thuật"],
   all:["全部工程 BOM","All engineering BOMs","Tất cả BOM kỹ thuật"],
   personal:["自用物料","Supplementary materials","Vật tư bổ sung"],
+  smtIssue:["SMT 发料单","SMT issue list","Phiếu xuất vật tư SMT"],
   issue:["生产发料单","Production issue list","Phiếu xuất vật tư sản xuất"],
   component:["组件","Assembly","Cụm lắp ráp"],
   components:["全部组件","All assemblies","Tất cả cụm lắp ráp"],
@@ -215,7 +216,7 @@ function drawLanguage(){
   if(loadFailed)message(t("loadError"),true);
 }
 function modelTitle(book){
-  if(book.kind==="issue")return t("issue");
+  if(book.kind==="issue")return t(book.model==="smt-issue"?"smtIssue":"issue");
   return book.title.replace(/ (黑色|白色|粉色|紫色|绿色)$/,(_,color)=>" "+t(color));
 }
 function message(text,error=false){
@@ -244,10 +245,10 @@ function drawModels(){
     return '<details class="family" data-family="'+html(family)+'"'+(open?" open":"")+
       '><summary>'+html(family)+'</summary>'+books.map(book=>modelButton({...book,title:modelTitle(book)})).join("")+'</details>';
   });
-  const issue=state.books.find(item=>item.kind==="issue");
+  const issues=state.books.filter(item=>item.kind==="issue");
   const personal={model:"personal",title:t("personal")};
   el("models").innerHTML=modelButton({model:"all",title:t("all")})+
-    (state.personal?.length?modelButton(personal):"")+view.join("")+(issue?modelButton({...issue,title:modelTitle(issue)}):"");
+    (state.personal?.length?modelButton(personal):"")+view.join("")+issues.map(issue=>modelButton({...issue,title:modelTitle(issue)})).join("");
   const book=state.books.find(item=>item.model===selectedModel);
   const personalView=selectedModel===personal.model;
   el("list-title").textContent=personalView?personal.title:book?modelTitle(book):t("all");
