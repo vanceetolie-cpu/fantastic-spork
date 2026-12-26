@@ -32,6 +32,15 @@ const text={
   choosePhoto:["从相册选择","Choose from gallery","Chọn từ thư viện ảnh"],
   photoPreview:["照片预览","Photo preview","Xem trước ảnh"],
   savePhoto:["保存照片","Save photo","Lưu ảnh"],
+  showCode:["显示手机上传码","Show mobile upload code","Hiện mã tải ảnh"],
+  hideCode:["隐藏上传码","Hide code","Ẩn mã"],
+  codeUnavailable:["无法获取上传码，请查看电脑上的查询服务窗口。","Check the query server window on this computer for the code.","Hãy xem mã trong cửa sổ máy chủ tra cứu trên máy tính này."],
+  uploadCode:["手机上传码","Mobile upload code","Mã tải ảnh"],
+  codeHint:["请向主机管理员获取 8 位上传码。保存成功后，本标签页会记住上传码。","Ask the host administrator for the 8-digit code. This tab remembers it after a successful upload.","Xin quản trị viên máy chủ mã gồm 8 chữ số. Thẻ này sẽ nhớ mã sau khi tải ảnh thành công."],
+  enterCode:["请输入 8 位上传码。","Enter the 8-digit upload code.","Hãy nhập mã tải ảnh gồm 8 chữ số."],
+  photo_code:["上传码有误或已更换，请向主机管理员确认。","The code is incorrect or has changed. Check with the host administrator.","Mã không đúng hoặc đã thay đổi. Hãy hỏi quản trị viên máy chủ."],
+  photo_limited:["尝试次数过多，请 1 分钟后重试。","Too many attempts. Try again in one minute.","Bạn đã thử quá nhiều lần. Hãy thử lại sau một phút."],
+  photo_denied:["请从电脑显示的局域网地址重新打开查询页。","Reopen the query page using the LAN address shown on the host computer.","Mở lại trang tra cứu bằng địa chỉ mạng nội bộ hiển thị trên máy chủ."],
   preparingPhoto:["正在处理照片…","Preparing photo…","Đang xử lý ảnh…"],
   savingPhoto:["正在保存…","Saving…","Đang lưu…"],
   photoSaved:["已保存到电脑：{file}","Saved to the computer: {file}","Đã lưu vào máy tính: {file}"],
@@ -216,7 +225,10 @@ function drawLanguage(){
   if(loadFailed)message(t("loadError"),true);
 }
 function modelTitle(book){
-  if(book.kind==="issue")return t(book.model==="smt-issue"?"smtIssue":"issue");
+  if(book.kind==="issue"){
+    if(book.model==="smt-issue")return t("smtIssue");
+    return book.model==="issue"?t("issue"):book.title;
+  }
   return book.title.replace(/ (黑色|白色|粉色|紫色|绿色)$/,(_,color)=>" "+t(color));
 }
 function message(text,error=false){
@@ -271,7 +283,8 @@ function drawCatalog(){
 async function refresh(){
   const response=await fetch("./materials.json",{cache:"no-cache"});
   if(!response.ok)throw new Error(t("loadError"));
-  uploadsAvailable=response.headers.get("X-BOM-Photo-Upload")==="1";
+  uploadsAvailable=location.protocol==="http:"&&location.pathname==="/"&&response.headers.get("X-BOM-Photo-Upload")==="1";
+  el("upload-access").hidden=!uploadsAvailable||location.hostname!=="127.0.0.1";
   state=await response.json();
   rows=state.books.flatMap(book=>book.groups.flatMap(group=>group.rows.map(row=>({
     ...row,uid:book.model+"|"+group.id+"|"+row.key, model:book.model, modelTitle:book.title,
@@ -408,6 +421,38 @@ let previewBlob;
 let photoBusy=false;
 let photoSaved=false;
 
+const codeKey="huali-bom-upload-code";
+const codePattern=/^[0-9]{8}$/;
+// Keep POSTs on this local origin, including when the page uses no-referrer.
+const localPost={method:"POST",mode:"same-origin",referrerPolicy:"same-origin",redirect:"error",cache:"no-store"};
+let codeTimer;
+function hideUploadCode(){
+  clearTimeout(codeTimer);
+  el("upload-code").textContent="";
+  el("show-upload-code").dataset.text="showCode";
+  el("show-upload-code").textContent=t("showCode");
+}
+el("show-upload-code").addEventListener("click",async()=>{
+  if(!uploadsAvailable||location.hostname!=="127.0.0.1")return;
+  if(el("upload-code").textContent){hideUploadCode();return;}
+  const button=el("show-upload-code");
+  button.disabled=true;
+  try{
+    const response=await fetch("/api/mobile-code",{...localPost,headers:{"X-BOM-Local-Request":"1"}});
+    const result=await response.json();
+    if(!response.ok||!codePattern.test(result.code))throw new Error();
+    if(document.hidden)return;
+    el("upload-code").textContent=result.code;
+    button.dataset.text="hideCode";
+    button.textContent=t("hideCode");
+    codeTimer=setTimeout(hideUploadCode,30000);
+    message("");
+  }catch{message(t("codeUnavailable"),true);}
+  finally{button.disabled=false;}
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)hideUploadCode();});
+window.addEventListener("pagehide",hideUploadCode);
+
 function photoStatus(key, filename=""){
   const status=el("mobile-photo-status");
   status.hidden=!key;
@@ -427,11 +472,19 @@ function photoControls(){
   el("mobile-camera-button").disabled=photoBusy||photoSaved;
   el("mobile-gallery-button").disabled=photoBusy||photoSaved;
   el("mobile-maker").disabled=photoBusy||photoSaved;
+  el("mobile-code").disabled=photoBusy||photoSaved;
   el("mobile-photo-dialog").querySelector(".close").disabled=photoBusy;
 }
 
 let appendingPhoto=false;
 function openMobilePhoto(row, append=false){
+  if(!uploadsAvailable)return;
+  const code=el("mobile-code");
+  code.value="";
+  try{
+    const saved=sessionStorage.getItem(codeKey);
+    if(codePattern.test(saved))code.value=saved;
+  }catch{}
   uploadRow=row;
   appendingPhoto=append;
   photoSaved=false;
@@ -514,7 +567,14 @@ function encodedPreview(){
 }
 
 el("mobile-photo-submit").addEventListener("click",async ()=>{
-  if(photoBusy||photoSaved||!previewUrl)return;
+  if(!uploadsAvailable||photoBusy||photoSaved||!previewUrl)return;
+  const field=el("mobile-code");
+  const code=field.value;
+  if(!codePattern.test(code)){
+    photoStatus("enterCode");
+    field.focus();
+    return;
+  }
   photoBusy=true;
   photoControls();
   photoStatus("savingPhoto");
@@ -522,13 +582,19 @@ el("mobile-photo-submit").addEventListener("click",async ()=>{
     const {part,rev,desc}=uploadRow;
     const [brand,mpn]=uploadMakers[Number(el("mobile-maker").value)]??["",""];
     const image=await encodedPreview();
-    const response=await fetch("/api/mobile-photo",{method:"POST",headers:{"Content-Type":"application/json"},
+    const response=await fetch("/api/mobile-photo",{...localPost,headers:{"Content-Type":"application/json","X-BOM-Upload-Code":code},
       body:JSON.stringify({part,rev,desc,brand,mpn,image,replace_photo_url:uploadRow.photo?.url,append_photo:appendingPhoto})});
     const result=await response.json();
     if(!response.ok){
+      if(response.status===403||response.status===429){
+        try{sessionStorage.removeItem(codeKey);}catch{}
+        field.value="";
+      }
       photoStatus(Object.hasOwn(text,result.error)?result.error:"photo_failed");
       return;
     }
+    try{sessionStorage.setItem(codeKey,code);}catch{}
+    field.value="";
     photoSaved=true;
     photoStatus("photoSaved",result.filename);
     await refresh().catch(()=>{});
@@ -539,7 +605,10 @@ el("mobile-photo-submit").addEventListener("click",async ()=>{
     photoControls();
   }
 });
-el("mobile-photo-dialog").addEventListener("close",clearPreview);
+el("mobile-photo-dialog").addEventListener("close",()=>{
+  el("mobile-code").value="";
+  clearPreview();
+});
 el("mobile-photo-dialog").addEventListener("cancel",event=>{if(photoBusy)event.preventDefault();});
 el("models").addEventListener("click",event=>{
   const button=event.target.closest("[data-model]");

@@ -44,6 +44,8 @@ dialog{width:min(780px,calc(100vw - 24px));max-height:calc(100vh - 30px);padding
   .detail { scroll-margin-top:10px; }
 }
 #mobile-preview{display:block;width:100%;max-height:42vh;object-fit:contain;border-radius:8px}#mobile-photo-status{margin:0;overflow-wrap:anywhere}
+#upload-access{margin-top:10px;gap:12px}#upload-code{font-variant-numeric:tabular-nums;font-weight:700;letter-spacing:.1em}
+#mobile-code{letter-spacing:.16em;font-size:16px}#mobile-code-hint{color:var(--muted);line-height:1.45}
 
 #rows, #rows button { touch-action:manipulation; }
 

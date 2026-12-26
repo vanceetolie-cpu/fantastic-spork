@@ -2,10 +2,13 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>桦力 BOM</title>
-  <link rel="stylesheet" href="./query.css?v=8f6549364182">
-  <script defer src="./query.js?v=35866134192e"></script>
+  <link rel="stylesheet" href="./query.css?v=3c3d62aa2d42">
+  <script defer src="./query.js?v=c0792dbd50ca"></script>
 </head>
 <body>
 <header class="mast">
@@ -23,7 +26,13 @@
     </div>
   </div>
   <div class="shell hero">
-    <div><h1 data-text="title">桦力 BOM</h1></div>
+    <div>
+      <h1 data-text="title">桦力 BOM</h1>
+      <div class="actions" id="upload-access" hidden>
+        <button type="button" id="show-upload-code" data-text="showCode" aria-controls="upload-code">显示手机上传码</button>
+        <output id="upload-code" aria-live="polite"></output>
+      </div>
+    </div>
     <dl id="metrics" class="metrics" aria-label="目录统计" data-label="stats"></dl>
   </div>
 </header>
@@ -69,6 +78,11 @@
     <button class="close" type="button" data-text="close">关闭</button>
   </div>
   <div class="dialog-body form-fields">
+    <label>
+      <span data-text="uploadCode">手机上传码</span>
+      <input id="mobile-code" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" aria-describedby="mobile-code-hint" required>
+      <small id="mobile-code-hint" data-text="codeHint">请向主机管理员获取 8 位上传码。保存成功后，本标签页会记住上传码。</small>
+    </label>
     <label id="mobile-maker-field" hidden><span data-text="makerChoice">厂家料号</span><select id="mobile-maker"></select></label>
     <div class="actions">
       <button id="mobile-camera-button" type="button" data-text="takePhoto">拍照</button>
